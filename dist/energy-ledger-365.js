@@ -1,4 +1,4 @@
-/* Energy Ledger 365 • 1.0.0-rc.3 */
+/* Energy Ledger 365 • 1.0.0-rc.4 */
 (()=>{
 const name='energy-ledger-365', months='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 if(customElements.get(name))return;
@@ -43,7 +43,7 @@ class Ledger extends HTMLElement{
  if(!this.data)this.message('Loading monthly statistics…');
  const get=(list,period,types)=>list.length?h.callWS({type:'recorder/statistics_during_period',statistic_ids:[...new Set(list)],start_time:new Date(Date.UTC(year-1,11,30)).toISOString(),end_time:new Date(Math.min(Date.now(),Date.UTC(year+1,0,2))).toISOString(),period,types}):{};
  try{
- const [money,ratesByDay]=await Promise.all([get(ids,'month',c.net?['state']:['change']),get(rates,'day',['mean'])]);
+ const [money,ratesByDay]=await Promise.all([get(ids,'month',c.net?['state']:c.monthly?['state','max']:['change']),get(rates,'day',['mean'])]);
  if(request!==this.seq)return;
  this.data={money,ratesByDay};this.draw();
  }catch(e){if(request===this.seq){
@@ -67,13 +67,25 @@ class Ledger extends HTMLElement{
  const manual=num(c.balances?.[key]),previous=num(saved[key]);
  if(key<live&&valid(manual))return {net:manual,source:'Manual balance'};
  if(key<live&&c.net&&valid(previous))return {net:previous,source:'Saved balance'};
+ let usesPeak=false;
  const read=id=>{
  if(!id)return 0;
  const state=this.h.states[id];
  if(state?.attributes?.unit_of_measurement&&state.attributes.unit_of_measurement!==(c.currency||'GBP'))return NaN;
  if(key===live&&(c.net||c.monthly))return num(state?.state);
  const r=money[id]?.find(a=>day(a.start,z).startsWith(key));
- return num(c.net?r?.state:r?.change);
+ if(c.net)return num(r?.state);
+ if(!c.monthly)return num(r?.change);
+ // Monthly totals can start recording mid-month. Their change omits the opening balance.
+ const closing=num(r?.state);
+ if(valid(closing))return closing;
+ // Measurement statistics have no closing state. Only use a peak for monthly costs.
+ if((id===c.gas||id===c.electricity)&&state?.attributes?.state_class==='measurement'){
+ const peak=num(r?.max);
+ if(valid(peak))usesPeak=true;
+ return peak;
+ }
+ return NaN;
  };
  if(c.net)return {net:read(c.net)};
  const expense=k=>{
@@ -91,7 +103,7 @@ class Ledger extends HTMLElement{
  };
  const cost=expense('electricity')+expense('gas'),income=[c.export,...(c.income||[])].reduce((a,id)=>a+read(id),0);
  if(key<live&&!valid(income-cost)&&valid(previous))return {net:previous,source:'Saved balance'};
- return {cost,income,net:income-cost};
+ return {cost,income,net:income-cost,usesPeak};
  });
  const ok=rows.filter(r=>valid(r.net)),sum=k=>ok.length?ok.reduce((s,r)=>s+r[k],0):NaN;
  const current=rows[+t.slice(5,7)-1];
@@ -116,6 +128,7 @@ class Ledger extends HTMLElement{
  </style><header><b>Energy Ledger <em>365</em></b><nav><button aria-label="Previous year">◀</button>${y}<button aria-label="Next year" ${y>=+t.slice(0,4)?'disabled':''}>▶</button></nav></header><div class="sub">${subtitle}</div>
  <div class="stats">${breakdown?tile(period+' income',current.income)+tile(period+' costs',current.cost):''}${tile('Annual net balance',sum('net'),colour(sum('net')))}</div>
  ${this.data.failed?'Recorder unavailable · ':''}${ok.length} of 12 months recorded · ${ok.length<rows.filter((_,i)=>y<+t.slice(0,4)||i<+t.slice(5,7)).length?'Missing months excluded':y===+t.slice(0,4)?c.net||c.monthly?'Current month live':'Through latest statistics':'Annual summary'}
+ ${ok.some(r=>r.usesPeak)?'<div class="sub">Includes monthly peak costs. Check for any downward adjustments.</div>':''}
  <div class="plot"><svg viewBox="0 0 776 266" role="img" aria-label="Monthly net balance">
  ${[-2,-1,0,1,2].map(i=>`<path d="M54 ${124+i*46}h720" stroke="white" opacity="${i?.09:.4}" stroke-dasharray="${i?'4 4':'none'}"/><text x="49" y="${128+i*46}" text-anchor="end" fill="#adbad1" font-size="12" ${axis.format(-i*scale/2).length>6?'textLength="46" lengthAdjust="spacingAndGlyphs"':''}>${axis.format(i===0?0:-i*scale/2)}</text>`).join('')}
  ${rows.map(({net:v,cost,income,source},i)=>{

@@ -14,7 +14,7 @@ const values={power:50,gas:40,solar:100,axle:10};
 const tick=()=>new Promise(r=>setImmediate(r));
 const html=()=>card.shadowRoot.innerHTML;
 async function test(){
- card.hass={config:{time_zone:'Europe/London'},states:{rate:{state:'50'},net:{state:'-5'},history:{state:'{"2026-01":20}'}},callWS:async q=>Object.fromEntries(q.statistic_ids.map(id=>[id,Array.from({length:id==='rate'?355:12},(_,i)=>({start:id==='rate'?Date.UTC(2026,0,i+1,12):Date.UTC(2026,i,1,12),change:values[id],mean:50,state:10}))]))};
+ card.hass={config:{time_zone:'Europe/London'},states:{rate:{state:'50'},net:{state:'-5'},history:{state:'{"2026-01":20}'}},callWS:async q=>Object.fromEntries(q.statistic_ids.map(id=>[id,Array.from({length:id==='rate'?355:12},(_,i)=>({start:id==='rate'?Date.UTC(2026,0,i+1,12):Date.UTC(2026,i,1,12),change:values[id],mean:50,state:values[id]??10}))]))};
  const run=async(config,expected)=>{card.setConfig(config);await tick();assert(html().includes(expected),html().slice(0,2100))};
  await run(c,'£240.00');
  card.buttons[0].onclick();await tick();assert.equal(card.y,2025);
@@ -49,6 +49,29 @@ async function test(){
  card.h.callWS=async()=>({});
  await run({...live,balances:{'2027-01':999}},'1 of 12');
  assert(html().includes('Jan income')&&html().includes('£20.00'));
+ // Simulate the first day of the new year, then look back at December.
+ states.gas.attributes={state_class:'measurement'};
+ const dec={start:Date.UTC(2026,11,1)};
+ const archive={power:[{...dec,state:61.50,change:0}],gas:[{...dec,max:45.00}],
+ solar:[{...dec,state:21.25,change:1.12}]};
+ let requested;
+ card.h.callWS=async q=>{requested=q.types;return archive};
+ const monthly={...live,income:[]};
+ await run(monthly,'Jan income');
+ card.buttons[0].onclick();await tick();
+ assert.deepEqual(requested,['state','max']);
+ assert(html().includes('Dec -£85.25')&&html().includes('monthly peak costs'));
+ archive.gas[0].state=49;
+ await run(monthly,'Dec -£89.25');
+ assert(!html().includes('monthly peak costs'));
+ archive.gas[0].state=0;
+ await run(monthly,'Dec -£40.25');
+ delete archive.gas[0].state;
+ delete archive.gas[0].max;
+ await run(monthly,'Dec £999.00');
+ await run({...monthly,balances:{'2026-12':-33}},'Dec -£33.00');
+ await run({...monthly,monthly:false},'Dec £999.00');
+ assert.deepEqual(requested,['change']);
  console.log('PASS');
 }
 test();

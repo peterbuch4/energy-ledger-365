@@ -1,4 +1,4 @@
-# Energy Ledger 365 • 1.0.0-rc.3
+# Energy Ledger 365 • 1.0.0-rc.4
 
 Open demo.html in a browser after extracting the whole archive. Its figures are fictional.
 
@@ -21,6 +21,8 @@ This mode shows only net figures. Current month uses the live state. For earlier
 
 Use the visual editor on a fresh card. Choose electricity, optionally gas, export and extra income. Use positive cumulative amounts with usable Recorder change statistics, all in the same currency. Use monetary earnings, never kWh, points, account balances or overlapping rewards. Select live monthly mode only when every financial input resets monthly and represents the current month. Otherwise the current month follows Recorder, which may lag. No currency conversion.
 
+With monthly resets enabled, the card reads each completed month's last recorded state for all financial inputs. For electricity or gas cost sensors with measurement statistics and no closing state, it uses the monthly maximum and flags this on the card. This is accurate only when the monthly cost rises or stays flat until reset. A refund or downward correction can make the peak too high. Check the bill and override the affected monthly balance if needed. Other missing inputs fall back to saved balances where available. With monthly resets disabled, the card uses Recorder changes as before.
+
 For each cost choose included, fixed daily amount in main currency units, or daily rate sensor. Fixed rates apply retrospectively to every day. For changing tariffs use a daily rate sensor with historical daily mean statistics and choose whether to divide by 100. Today uses the current rate. A day with a rate change uses its recorded mean. Calculations use the Home Assistant time zone.
 
 The two monthly figures show income and costs for the current month. Annual net balance adds the available months in the selected year. Past years show only the annual balance.
@@ -29,7 +31,7 @@ The two monthly figures show income and costs for the current month. Annual net 
 
 Expand **Previous monthly balances (optional)** in the visual editor. Choose a year and enter one signed amount per completed month. Use a minus sign for a net cost. A zero means break-even. Clear a field to restore automatic history. Save the card to keep entries in its dashboard configuration. No helper is required.
 
-In itemised mode, manual balances take priority, then available Recorder changes for all inputs, then the optional saved history helper. In standalone net mode, manual balances take priority, then the helper, then recorded monthly states. Current and future months ignore saved and manual balances. The card never writes to Recorder or the helper.
+In itemised mode, manual balances take priority, then available Recorder statistics for all inputs, then the optional saved history helper. In standalone net mode, manual balances take priority, then the helper, then recorded monthly states. Current and future months ignore saved and manual balances. The card never writes to Recorder or the helper.
 
 Example settings to add to an existing card in YAML
 
