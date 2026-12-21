@@ -1,4 +1,4 @@
-/* Energy Ledger 365 • 1.0.0-rc.1 */
+/* Energy Ledger 365 • 1.0.0-rc.2 */
 (()=>{
 const name='energy-ledger-365', months='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 if(customElements.get(name))return;
@@ -90,26 +90,34 @@ class Ledger extends HTMLElement{
  });
  const ok=rows.filter(r=>valid(r.net)),sum=k=>ok.length?ok.reduce((s,r)=>s+r[k],0):NaN;
  const scale=Math.ceil(Math.max(50,...ok.map(r=>Math.abs(r.net)))/50)*50;
+ const axis=new Intl.NumberFormat('en-GB',{style:'currency',currency:c.currency||'GBP',maximumFractionDigits:0,minimumFractionDigits:0});
+ const subtitle=c.net?'Monthly net balance · Recorded history':
+ [c.export&&'Export',c.income?.length?'Extra earnings':'','Electricity',c.gas&&'Gas'].filter(Boolean).join(' · ')+' · Standing charges as configured';
  const tile=(s,v,col='white')=>`<div>${s}<strong style="color:${col}">${cash(v)}</strong></div>`;
  this.shadowRoot.innerHTML=`<ha-card><style>
- ha-card{display:block;background:radial-gradient(ellipse at top left,#302133,#141a2e 40%,#080c18);color:#adbad1;border:1px solid #793c49;border-top:3px solid #d85d63;border-radius:18px;padding:18px;font:13px system-ui;container-type:inline-size}
+ :host{display:block;min-width:0}ha-card{box-sizing:border-box;width:100%;box-shadow:0 0 16px #ef53501a,inset 0 0 26px #ef53500b;display:block;background:radial-gradient(ellipse at top left,#302133,#141a2e 40%,#080c18);color:#adbad1;border:1px solid #793c49;border-top:3px solid #d85d63;border-radius:18px;padding:14px 16px;font:12px system-ui;container-type:inline-size}
  header,footer,.stats,nav{display:flex;align-items:center;justify-content:space-between;gap:6px}
  b{color:#f6f8ff;font-size:clamp(16px,4cqw,23px);letter-spacing:-.5px}em{color:#ff817c;font-style:normal}
  button{background:#ffffff0b;color:white;border:0;border-radius:9px;font:inherit;cursor:pointer;padding:7px}button:disabled{opacity:.25}
- .stats{margin:17px 0;padding:15px 0;border-block:1px solid #ffffff19;flex-wrap:wrap;font-size:clamp(10px,2.6cqw,13px)}
- strong{display:block;font-size:clamp(14px,4cqw,26px);margin-top:5px}
- .plot{overflow:auto}svg{width:100%;min-width:650px;display:block}footer{flex-wrap:wrap;font-size:12px;margin-top:10px}
- </style><header><b>Energy Ledger <em>365</em></b><nav><button aria-label="Previous year">◀</button>${y}<button aria-label="Next year" ${y>=+t.slice(0,4)?'disabled':''}>▶</button></nav></header>
+ .stats{margin:10px 0 4px;padding:0;flex-wrap:wrap;font-size:clamp(10px,2.6cqw,13px)}
+ strong{display:block;font-size:clamp(14px,4cqw,26px);margin-top:1px}
+ strong:only-child{font-weight:800}.stats>div:only-child strong{font-size:29px}
+ .sub{margin-top:3px}.plot{margin-top:8px;min-width:0}svg{width:100%;height:auto;display:block}
+ footer{flex-wrap:wrap;justify-content:center;gap:clamp(10px,4cqw,24px);font-size:11px;margin-top:6px}
+ @container(max-width:390px){.sub,footer{font-size:10px}nav{gap:3px}button{padding:6px}}
+ </style><header><b>Energy Ledger <em>365</em></b><nav><button aria-label="Previous year">◀</button>${y}<button aria-label="Next year" ${y>=+t.slice(0,4)?'disabled':''}>▶</button></nav></header><div class="sub">${subtitle}</div>
  <div class="stats">${c.net?'':tile('Total income',sum('income'))+tile('Total costs',sum('cost'))}${tile('Net balance',sum('net'),colour(sum('net')))}</div>
  ${ok.length} of 12 months recorded · ${ok.length<rows.filter((_,i)=>y<+t.slice(0,4)||i<+t.slice(5,7)).length?'Missing months excluded':y===+t.slice(0,4)?c.net||c.monthly?'Current month live':'Through latest statistics':'Annual summary'}
- <div class="plot"><svg viewBox="0 0 720 248" role="img" aria-label="Monthly net balance">
- ${[-2,-1,0,1,2].map(i=>`<path d="M0 ${116+i*43}h720" stroke="white" opacity="${i?.09:.4}" stroke-dasharray="${i?'4 4':'none'}"/>`).join('')}
+ <div class="plot"><svg viewBox="0 0 776 266" role="img" aria-label="Monthly net balance">
+ ${[-2,-1,0,1,2].map(i=>`<path d="M54 ${124+i*46}h720" stroke="white" opacity="${i?.09:.4}" stroke-dasharray="${i?'4 4':'none'}"/><text x="49" y="${128+i*46}" text-anchor="end" fill="#adbad1" font-size="12" ${axis.format(-i*scale/2).length>6?'textLength="46" lengthAdjust="spacingAndGlyphs"':''}>${axis.format(i===0?0:-i*scale/2)}</text>`).join('')}
  ${rows.map(({net:v,cost,income},i)=>{
- const x=31+i*60,h=valid(v)?Math.abs(v)*86/scale:0,a=v>=0?116-h:116,col=colour(v);
- return `<g transform="translate(${x},0)" fill="${col}" font-size="10" text-anchor="middle"><title>${months[i]} ${cash(v)} ${valid(cost)?'· Income '+cash(income)+' · Costs '+cash(cost):''}</title>
- <rect x="-18" y="${a}" width="36" height="${h}" rx="4"/>
- <text y="${v<0?130+h:a-8}" fill="${col}" ${cash(v).length>9?'textLength="56" lengthAdjust="spacingAndGlyphs"':''}>${cash(v)}</text>
- <text y="240" font-size="13" fill="${y===+t.slice(0,4)&&i===+t.slice(5,7)-1?'white':'#adbad1'}">${months[i]}</text></g>`
+ const active=y===+t.slice(0,4)&&i===+t.slice(5,7)-1;
+ const label=(v>0?'+':'')+cash(v);
+ const x=84+i*60,h=valid(v)?Math.abs(v)*92/scale:0,a=v>=0?124-h:124,col=colour(v);
+ return `<g transform="translate(${x},0)" fill="${col}" font-size="12" font-weight="600" text-anchor="middle"><title>${months[i]} ${cash(v)} ${valid(cost)?'· Income '+cash(income)+' · Costs '+cash(cost):''}</title>
+ <rect x="-18" y="${a}" width="36" height="${h}" rx="4" opacity="${active?0.74:1}"/>
+ <text y="${v<0?140+h:a-8}" fill="${col}" ${label.length>=8?'textLength="56" lengthAdjust="spacingAndGlyphs"':''}>${label}</text>
+ <text y="258" font-size="15" font-weight="${active?800:500}" fill="${active?'white':'#adbad1'}">${months[i]}</text></g>`
  }).join('')}</svg></div><footer><span style="color:#38d996">● Net profit</span><span style="color:#ff716e">● Net cost</span><span>— No data</span></footer></ha-card>`;
  this.shadowRoot.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{this.year=y+(i?1:-1);this.data=null;this.refresh(true)});
  }
