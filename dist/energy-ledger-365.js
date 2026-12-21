@@ -1,4 +1,4 @@
-/* Energy Ledger 365 • 1.0.0-rc.4 */
+/* Energy Ledger 365 • 1.0.0 */
 (()=>{
 const name='energy-ledger-365', months='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 if(customElements.get(name))return;

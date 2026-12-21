@@ -12,3 +12,21 @@ jobs:
       - uses: hacs/action@main
         with:
           category: plugin
+  release-v1:
+    needs: validate
+    if: github.event_name == 'push' && github.event.head_commit.message == 'Publish Energy Ledger 365 v1.0.0 after HACS validation'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node test.cjs
+      - name: Publish v1.0.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.0.0 dist/energy-ledger-365.js --target "$GITHUB_SHA" \
+            --title "Energy Ledger 365 v1.0.0" \
+            --notes-file docs/release-1.0.0.md

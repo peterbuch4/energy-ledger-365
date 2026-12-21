@@ -1,12 +1,51 @@
-# Energy Ledger 365 • 1.0.0-rc.4
+# Energy Ledger 365
 
-Open demo.html in a browser after extracting the whole archive. Its figures are fictional.
+See what you earned, what you spent and which months you finished in credit. This Home Assistant dashboard card plots a full year of energy balances. Choose a different year with the arrows.
 
-## Manual installation
+![Monthly income, costs and annual net balance with twelve monthly bars](docs/dashboard.png)
 
-1. Copy dist/energy-ledger-365.js into /config/www/ on Home Assistant. Create www if needed and restart Home Assistant if you just created it.
-2. In Settings → Dashboards → Resources (advanced mode), add /local/energy-ledger-365.js as a JavaScript module. Refresh your browser.
-3. Add Energy Ledger 365 to a dashboard. For the existing monthly net and JSON history setup use a Manual card with this YAML.
+In the example, December income of £28.24 less £118.77 in costs gives a **£90.53 net cost for December**. The **£469.62 annual net cost** includes the other eleven months. Green bars show a surplus and red bars show a cost. A dash means the figure is missing. The annual balance includes only recorded months.
+
+## Install with HACS
+
+1. Open HACS, select the three dots and choose **Custom repositories**.
+2. Add `https://github.com/peterbuch4/energy-ledger-365` under **Dashboard**.
+3. Find **Energy Ledger 365**, download it and reload the browser.
+4. Edit your dashboard and choose **Add card → Energy Ledger 365**.
+
+<details><summary>Manual installation</summary>
+
+Copy [energy-ledger-365.js](dist/energy-ledger-365.js) to `/config/www/`. If you just created the www folder, restart Home Assistant. In **Settings → Dashboards → Resources**, add `/local/energy-ledger-365.js` as a JavaScript module. Refresh your browser.
+
+</details>
+
+## Set up the card
+
+Choose your currency and electricity cost sensor. Add gas, export income and any extra earnings you want to include. You can use the card without solar panels or batteries.
+
+- Use positive monetary amounts in the same currency. Energy in kWh, unit prices, reward points and account balances give the wrong result.
+- Choose a standing charge setting separately for electricity and gas. If the cost sensor already includes the charge, select **Already included or no charge**. Otherwise choose a daily rate sensor or a fixed daily amount in the main currency. Fixed amounts apply to every date. For a rate sensor in pence or cents, enable division by 100.
+- Turn on **All money sensors reset monthly** only if every cost and income sensor resets monthly. The current month then updates from live values. For cumulative counters leave it off to use Recorder changes, which may lag.
+- For Axle or other rewards, add a compatible monetary sensor under **Extra earnings**. Count each payment once.
+
+### Example with monthly Octopus sensors
+
+Replace the example IDs with your own. This setup assumes both costs include standing charges. These names are examples of custom sensors and may differ in your installation.
+
+```yaml
+type: custom:energy-ledger-365
+currency: GBP
+electricity: sensor.electric_cost_monthly_octopus
+electricity_mode: included
+gas: sensor.gas_cost_monthly_octopus
+gas_mode: included
+export: sensor.octopus_export_earnings_month
+monthly: true
+```
+
+### Already have a monthly net balance?
+
+Select the standalone net sensor instead of the individual inputs. This shows the annual balance and graph. The optional helper below stores signed monthly amounts in JSON, for example `{"2025-01":-34.10,"2025-02":18.50}`. You can also use this helper in the itemised setup.
 
 ```yaml
 type: custom:energy-ledger-365
@@ -15,35 +54,16 @@ history: input_text.monthly_energy_history
 currency: GBP
 ```
 
-This mode shows only net figures. Current month uses the live state. For earlier months saved YYYY-MM amounts take priority over Recorder's last monthly state. Check reset timing. Never add income or charges already in net.
+## Fill gaps in previous months
 
-## Itemised mode
+![Optional year selector and monthly balance fields](docs/history.png)
 
-Use the visual editor on a fresh card. Choose electricity, optionally gas, export and extra income. Use positive cumulative amounts with usable Recorder change statistics, all in the same currency. Use monetary earnings, never kWh, points, account balances or overlapping rewards. Select live monthly mode only when every financial input resets monthly and represents the current month. Otherwise the current month follows Recorder, which may lag. No currency conversion.
+Expand **Previous monthly balances**, choose a year and enter one figure for any completed month. Enter `-25` for a £25 cost, `15` for a £15 surplus or `0` for break-even. Save the card. Clear a field to return to automatic history. The current month always comes from sensors or statistics.
 
-With monthly resets enabled, the card reads each completed month's last recorded state for all financial inputs. For electricity or gas cost sensors with measurement statistics and no closing state, it uses the monthly maximum and flags this on the card. This is accurate only when the monthly cost rises or stays flat until reset. A refund or downward correction can make the peak too high. Check the bill and override the affected monthly balance if needed. Other missing inputs fall back to saved balances where available. With monthly resets disabled, the card uses Recorder changes as before.
+Manual figures override automatic history for that month. With individual inputs, the card tries Recorder next and uses the optional helper if any required amount is missing. In standalone net mode, saved history takes priority over Recorder. The card reads your sensors and never writes to your database or history helper.
 
-For each cost choose included, fixed daily amount in main currency units, or daily rate sensor. Fixed rates apply retrospectively to every day. For changing tariffs use a daily rate sensor with historical daily mean statistics and choose whether to divide by 100. Today uses the current rate. A day with a rate change uses its recorded mean. Calculations use the Home Assistant time zone.
+[Missing months or unexpected totals? Read the troubleshooting guide.](docs/troubleshooting.md)
 
-The two monthly figures show income and costs for the current month. Annual net balance adds the available months in the selected year. Past years show only the annual balance.
+## Development
 
-## Previous monthly balances
-
-Expand **Previous monthly balances (optional)** in the visual editor. Choose a year and enter one signed amount per completed month. Use a minus sign for a net cost. A zero means break-even. Clear a field to restore automatic history. Save the card to keep entries in its dashboard configuration. No helper is required.
-
-In itemised mode, manual balances take priority, then available Recorder statistics for all inputs, then the optional saved history helper. In standalone net mode, manual balances take priority, then the helper, then recorded monthly states. Current and future months ignore saved and manual balances. The card never writes to Recorder or the helper.
-
-Example settings to add to an existing card in YAML
-
-```yaml
-balances:
-  "2025-01": -43.25
-  "2025-02": 0
-  "2025-03": 15.50
-```
-
-Months without a usable source are excluded from the annual total. Partial statistics within a month can still produce incomplete figures. Check a full month against your bill before relying on totals. The chart scales to fit all twelve months.
-
-## Testing
-
-Run node test.cjs for simulated Recorder tests. No dependencies. The included HACS manifest is for future repository packaging. This candidate has not been verified against a running Home Assistant instance.
+Open demo.html from the extracted repository for an example with fictional data. Run `node test.cjs` for simulated statistics and month-end tests. [MIT licence](LICENSE).
