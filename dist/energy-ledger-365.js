@@ -1,4 +1,4 @@
-/* Energy Ledger 365 • 1.0.0-rc.2 */
+/* Energy Ledger 365 • 1.0.0-rc.3 */
 (()=>{
 const name='energy-ledger-365', months='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 if(customElements.get(name))return;
@@ -46,7 +46,9 @@ class Ledger extends HTMLElement{
  const [money,ratesByDay]=await Promise.all([get(ids,'month',c.net?['state']:['change']),get(rates,'day',['mean'])]);
  if(request!==this.seq)return;
  this.data={money,ratesByDay};this.draw();
- }catch(e){if(request===this.seq){this.data=null;this.message('Cannot load statistics. Check Recorder and entity access. Retrying automatically.')}}
+ }catch(e){if(request===this.seq){
+ this.data={money:{},ratesByDay:{},failed:true};this.draw();
+ }}
  }
  message(s){this.shadowRoot.innerHTML='<ha-card style="display:block;padding:20px">Energy Ledger 365 · '+s+'</ha-card>'}
  draw(){
@@ -54,16 +56,18 @@ class Ledger extends HTMLElement{
  const live=t.slice(0,7),fmt=new Intl.NumberFormat('en-GB',{style:'currency',currency:c.currency||'GBP'});
  const cash=n=>valid(n)?fmt.format(n):'—';
  const colour=n=>!valid(n)||!n?'#b6c4dc':n>0?'#38d996':'#ff716e';
+ let saved={};
+ if(c.history){
+ try{saved=JSON.parse(this.h.states[c.history]?.state)||{}}catch{}
+ }
+ const currentYear=y===+t.slice(0,4);
  const rows=months.map((label,i)=>{
  const key=y+'-'+String(i+1).padStart(2,'0');
  if(key>live)return {};
+ const manual=num(c.balances?.[key]),previous=num(saved[key]);
+ if(key<live&&valid(manual))return {net:manual,source:'Manual balance'};
+ if(key<live&&c.net&&valid(previous))return {net:previous,source:'Saved balance'};
  const read=id=>{
- if(c.net&&key!==live&&c.history){
- try{
- const stored=JSON.parse(this.h.states[c.history]?.state);
- if(valid(num(stored[key])))return num(stored[key]);
- }catch{}
- }
  if(!id)return 0;
  const state=this.h.states[id];
  if(state?.attributes?.unit_of_measurement&&state.attributes.unit_of_measurement!==(c.currency||'GBP'))return NaN;
@@ -86,9 +90,13 @@ class Ledger extends HTMLElement{
  return v;
  };
  const cost=expense('electricity')+expense('gas'),income=[c.export,...(c.income||[])].reduce((a,id)=>a+read(id),0);
+ if(key<live&&!valid(income-cost)&&valid(previous))return {net:previous,source:'Saved balance'};
  return {cost,income,net:income-cost};
  });
  const ok=rows.filter(r=>valid(r.net)),sum=k=>ok.length?ok.reduce((s,r)=>s+r[k],0):NaN;
+ const current=rows[+t.slice(5,7)-1];
+ const breakdown=!c.net&&currentYear;
+ const period=months[+t.slice(5,7)-1];
  const scale=Math.ceil(Math.max(50,...ok.map(r=>Math.abs(r.net)))/50)*50;
  const axis=new Intl.NumberFormat('en-GB',{style:'currency',currency:c.currency||'GBP',maximumFractionDigits:0,minimumFractionDigits:0});
  const subtitle=c.net?'Monthly net balance · Recorded history':
@@ -106,20 +114,20 @@ class Ledger extends HTMLElement{
  footer{flex-wrap:wrap;justify-content:center;gap:clamp(10px,4cqw,24px);font-size:11px;margin-top:6px}
  @container(max-width:390px){.sub,footer{font-size:10px}nav{gap:3px}button{padding:6px}}
  </style><header><b>Energy Ledger <em>365</em></b><nav><button aria-label="Previous year">◀</button>${y}<button aria-label="Next year" ${y>=+t.slice(0,4)?'disabled':''}>▶</button></nav></header><div class="sub">${subtitle}</div>
- <div class="stats">${c.net?'':tile('Total income',sum('income'))+tile('Total costs',sum('cost'))}${tile('Net balance',sum('net'),colour(sum('net')))}</div>
- ${ok.length} of 12 months recorded · ${ok.length<rows.filter((_,i)=>y<+t.slice(0,4)||i<+t.slice(5,7)).length?'Missing months excluded':y===+t.slice(0,4)?c.net||c.monthly?'Current month live':'Through latest statistics':'Annual summary'}
+ <div class="stats">${breakdown?tile(period+' income',current.income)+tile(period+' costs',current.cost):''}${tile('Annual net balance',sum('net'),colour(sum('net')))}</div>
+ ${this.data.failed?'Recorder unavailable · ':''}${ok.length} of 12 months recorded · ${ok.length<rows.filter((_,i)=>y<+t.slice(0,4)||i<+t.slice(5,7)).length?'Missing months excluded':y===+t.slice(0,4)?c.net||c.monthly?'Current month live':'Through latest statistics':'Annual summary'}
  <div class="plot"><svg viewBox="0 0 776 266" role="img" aria-label="Monthly net balance">
  ${[-2,-1,0,1,2].map(i=>`<path d="M54 ${124+i*46}h720" stroke="white" opacity="${i?.09:.4}" stroke-dasharray="${i?'4 4':'none'}"/><text x="49" y="${128+i*46}" text-anchor="end" fill="#adbad1" font-size="12" ${axis.format(-i*scale/2).length>6?'textLength="46" lengthAdjust="spacingAndGlyphs"':''}>${axis.format(i===0?0:-i*scale/2)}</text>`).join('')}
- ${rows.map(({net:v,cost,income},i)=>{
+ ${rows.map(({net:v,cost,income,source},i)=>{
  const active=y===+t.slice(0,4)&&i===+t.slice(5,7)-1;
  const label=(v>0?'+':'')+cash(v);
  const x=84+i*60,h=valid(v)?Math.abs(v)*92/scale:0,a=v>=0?124-h:124,col=colour(v);
- return `<g transform="translate(${x},0)" fill="${col}" font-size="12" font-weight="600" text-anchor="middle"><title>${months[i]} ${cash(v)} ${valid(cost)?'· Income '+cash(income)+' · Costs '+cash(cost):''}</title>
+ return `<g transform="translate(${x},0)" fill="${col}" font-size="12" font-weight="600" text-anchor="middle"><title>${months[i]} ${cash(v)} ${valid(cost)?'· Income '+cash(income)+' · Costs '+cash(cost):source||''}</title>
  <rect x="-18" y="${a}" width="36" height="${h}" rx="4" opacity="${active?0.74:1}"/>
  <text y="${v<0?140+h:a-8}" fill="${col}" ${label.length>=8?'textLength="56" lengthAdjust="spacingAndGlyphs"':''}>${label}</text>
  <text y="258" font-size="15" font-weight="${active?800:500}" fill="${active?'white':'#adbad1'}">${months[i]}</text></g>`
  }).join('')}</svg></div><footer><span style="color:#38d996">● Net profit</span><span style="color:#ff716e">● Net cost</span><span>— No data</span></footer></ha-card>`;
- this.shadowRoot.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{this.year=y+(i?1:-1);this.data=null;this.refresh(true)});
+ this.shadowRoot.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{const target=y+(i?1:-1);this.year=target===+t.slice(0,4)?undefined:target;this.data=null;this.refresh(true)});
  }
 }
 class Editor extends HTMLElement{
@@ -131,7 +139,7 @@ class Editor extends HTMLElement{
  const sensor={entity:{domain:'sensor'}};
  field('currency','Currency code (GBP, EUR, USD…) ',{text:{}});
  if(!c.electricity&&!c.gas&&!c.export&&!c.income?.length)field('net','Optional standalone monthly net sensor',sensor);
- if(c.net)field('history','Optional saved monthly history',{entity:{domain:'input_text'}});
+ field('history','Optional saved monthly history',{entity:{domain:'input_text'}});
  if(!c.net){
  for(const [k,label] of [['electricity','Electricity'],['gas','Gas (optional)']]){
  field(k,label+' cost',sensor);
@@ -151,11 +159,73 @@ class Editor extends HTMLElement{
  this.form.computeLabel=s=>s.label;
  this.form.addEventListener('value-changed',e=>{
  const config={...e.detail.value,type:'custom:'+name};
- this.dispatchEvent(new CustomEvent('config-changed',{detail:{config},bubbles:true,composed:true}));
+ if(this.c.balances)config.balances=this.c.balances;
+ else delete config.balances;
+ this.emit(config);
  });
  }
  Object.assign(this.form,{hass:this.h,schema,data:c});
+ this.balances();
  }
+ emit(config){
+ this.c=config;
+ this.dispatchEvent(new CustomEvent('config-changed',{detail:{config},bubbles:true,composed:true}));
+ }
+ balances(){
+ const today=day(Date.now(),this.h.config.time_zone);
+ const current=+today.slice(0,4),month=+today.slice(5,7);
+ const latest=month===1?current-1:current;
+ if(!this.panel){
+ const panel=this.panel=document.createElement('details');
+ panel.style.cssText='margin:16px 0;padding:14px;border:1px solid var(--divider-color,#888);border-radius:12px';
+ panel.innerHTML=`<summary style="cursor:pointer;font-weight:600">Previous monthly balances (optional)</summary>
+ <p>Enter profit as a positive amount or cost as a negative amount. Enter 0 for break-even. Clear a field to use automatic history.</p>
+ <label>Year <select style="padding:7px;font:inherit"></select></label>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-top:14px"></div>`;
+ this.append(panel);
+ this.selector=panel.querySelector('select');
+ this.grid=panel.querySelector('div');
+ this.selector.onchange=()=>this.balances();
+ }
+ const select=this.selector;
+ if(this.latest!==latest){
+ this.latest=latest;
+ select.replaceChildren();
+ for(let year=latest;year>=1900;year--)select.add(new Option(String(year),String(year)));
+ }
+ const year=Number(select.value),count=year===current?month-1:12;
+ const currency=this.c.currency||'GBP';
+ const code=year+'-'+count+currency;
+ if(this.gridCode!==code){
+ this.gridCode=code;this.grid.replaceChildren();this.inputs=new Map();
+ for(let i=0;i<count;i++){
+ const key=year+'-'+String(i+1).padStart(2,'0');
+ const label=document.createElement('label');
+ label.textContent=new Intl.DateTimeFormat('en-GB',{month:'long'}).format(new Date(year,i,15))+' ('+currency+')';
+ const input=document.createElement('input');
+ input.type='text';input.placeholder='Automatic';
+ input.style.cssText='box-sizing:border-box;width:100%;margin-top:4px;padding:10px;border-radius:6px;border:1px solid var(--divider-color,#888);color:inherit;background:var(--secondary-background-color,transparent);font:inherit';
+ input.oninput=()=>{
+ const raw=input.value.trim().replace('−','-');
+ const good=!raw||(/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)&&valid(Number(raw)));
+ input.setCustomValidity(good?'':'Enter a number such as -32.50 or +10');
+ input.style.borderColor=good?'':'var(--error-color,red)';
+ if(!good)return;
+ const config={...this.c,balances:{...this.c.balances}};
+ if(raw)config.balances[key]=Number(raw);
+ else delete config.balances[key];
+ if(!Object.keys(config.balances).length)delete config.balances;
+ this.emit(config);
+ };
+ input.onblur=()=>{if(!input.validity.valid)input.reportValidity()};
+ this.inputs.set(key,input);label.append(input);this.grid.append(label);
+ }
+ }
+ for(const [key,input] of this.inputs){
+ if(!input.matches(':focus'))input.value=this.c.balances?.[key]??'';
+ }
+ }
+
 }
 customElements.define(name+'-editor',Editor);
 customElements.define(name,Ledger);

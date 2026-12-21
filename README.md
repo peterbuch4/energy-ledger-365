@@ -1,4 +1,4 @@
-# Energy Ledger 365 • 1.0.0-rc.2
+# Energy Ledger 365 • 1.0.0-rc.3
 
 Open demo.html in a browser after extracting the whole archive. Its figures are fictional.
 
@@ -23,7 +23,24 @@ Use the visual editor on a fresh card. Choose electricity, optionally gas, expor
 
 For each cost choose included, fixed daily amount in main currency units, or daily rate sensor. Fixed rates apply retrospectively to every day. For changing tariffs use a daily rate sensor with historical daily mean statistics and choose whether to divide by 100. Today uses the current rate. A day with a rate change uses its recorded mean. Calculations use the Home Assistant time zone.
 
-Missing monthly inputs exclude the month from all totals. Partial statistics within a month can still produce incomplete figures. Check a full month against your bill before relying on totals. The chart scales to fit all twelve months.
+The two monthly figures show income and costs for the current month. Annual net balance adds the available months in the selected year. Past years show only the annual balance.
+
+## Previous monthly balances
+
+Expand **Previous monthly balances (optional)** in the visual editor. Choose a year and enter one signed amount per completed month. Use a minus sign for a net cost. A zero means break-even. Clear a field to restore automatic history. Save the card to keep entries in its dashboard configuration. No helper is required.
+
+In itemised mode, manual balances take priority, then available Recorder changes for all inputs, then the optional saved history helper. In standalone net mode, manual balances take priority, then the helper, then recorded monthly states. Current and future months ignore saved and manual balances. The card never writes to Recorder or the helper.
+
+Example settings to add to an existing card in YAML
+
+```yaml
+balances:
+  "2025-01": -43.25
+  "2025-02": 0
+  "2025-03": 15.50
+```
+
+Months without a usable source are excluded from the annual total. Partial statistics within a month can still produce incomplete figures. Check a full month against your bill before relying on totals. The chart scales to fit all twelve months.
 
 ## Testing
 
