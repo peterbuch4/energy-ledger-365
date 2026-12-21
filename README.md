@@ -1,4 +1,4 @@
-# Energy Ledger 365 • 1.0.0-rc.1
+# Energy Ledger 365 • 1.0.0-rc.2
 
 Open demo.html in a browser after extracting the whole archive. Its figures are fictional.
 
@@ -23,7 +23,7 @@ Use the visual editor on a fresh card. Choose electricity, optionally gas, expor
 
 For each cost choose included, fixed daily amount in main currency units, or daily rate sensor. Fixed rates apply retrospectively to every day. For changing tariffs use a daily rate sensor with historical daily mean statistics and choose whether to divide by 100. Today uses the current rate. A day with a rate change uses its recorded mean. Calculations use the Home Assistant time zone.
 
-Missing monthly inputs exclude the month from all totals. Partial statistics within a month can still produce incomplete figures. Check a full month against your bill before relying on totals. On small screens scroll the chart sideways.
+Missing monthly inputs exclude the month from all totals. Partial statistics within a month can still produce incomplete figures. Check a full month against your bill before relying on totals. The chart scales to fit all twelve months.
 
 ## Testing
 
