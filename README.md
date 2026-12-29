@@ -8,10 +8,11 @@ In the example, December income of £28.24 less £118.77 in costs gives a **£90
 
 ## Install with HACS
 
-1. Open HACS, select the three dots and choose **Custom repositories**.
-2. Add `https://github.com/peterbuch4/energy-ledger-365` under **Dashboard**.
-3. Find **Energy Ledger 365**, download it and reload the browser.
-4. Edit your dashboard and choose **Add card → Energy Ledger 365**.
+This repository is included in the default HACS catalogue. No custom repository needs to be added.
+
+1. Open Home Assistant Marketplace (HACS) and search for **Energy Ledger 365**.
+2. Download the card and reload your browser.
+3. Edit your dashboard and choose **Add card → Energy Ledger 365**.
 
 <details><summary>Manual installation</summary>
 
